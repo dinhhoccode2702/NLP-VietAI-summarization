@@ -1,5 +1,8 @@
 model_name: "VietAI/vit5-base"
 dataset_name: "nam194/vietnews"
+train_file: null
+validation_file: null
+test_file: null
 
 document_column: null
 summary_column: null
@@ -25,4 +28,5 @@ fp16: true
 output_dir: "checkpoints/vit5-summarization"
 final_model_dir: "outputs/vit5-summarization-final"
 results_dir: "results"
+num_sample_predictions: 20
 seed: 42

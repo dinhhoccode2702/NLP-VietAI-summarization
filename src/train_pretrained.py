@@ -36,6 +36,9 @@ LOGGER = logging.getLogger(__name__)
 DEFAULT_CONFIG: dict[str, Any] = {
     "model_name": "VietAI/vit5-base",
     "dataset_name": "nam194/vietnews",
+    "train_file": None,
+    "validation_file": None,
+    "test_file": None,
     "document_column": None,
     "summary_column": None,
     "max_source_length": 512,
@@ -54,6 +57,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "output_dir": "checkpoints/vit5-summarization",
     "final_model_dir": "outputs/vit5-summarization-final",
     "results_dir": "results",
+    "num_sample_predictions": 20,
     "seed": 42,
 }
 
@@ -75,6 +79,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--config", type=str, default=None)
     parser.add_argument("--model_name", type=str, default=None)
     parser.add_argument("--dataset_name", type=str, default=None)
+    parser.add_argument("--train_file", type=str, default=None)
+    parser.add_argument("--validation_file", type=str, default=None)
+    parser.add_argument("--test_file", type=str, default=None)
     parser.add_argument("--document_column", type=str, default=None)
     parser.add_argument("--summary_column", type=str, default=None)
     parser.add_argument("--train_subset_size", type=int, default=None)
@@ -93,6 +100,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output_dir", type=str, default=None)
     parser.add_argument("--final_model_dir", type=str, default=None)
     parser.add_argument("--results_dir", type=str, default=None)
+    parser.add_argument("--num_sample_predictions", type=int, default=None)
     parser.add_argument("--seed", type=int, default=None)
     return parser.parse_args()
 
@@ -298,20 +306,29 @@ def main() -> None:
     ensure_dir(config["final_model_dir"])
     ensure_dir(config["results_dir"])
 
-    LOGGER.info("Loading dataset: %s", config["dataset_name"])
+    LOGGER.info(
+        "Loading dataset | dataset_name=%s train_file=%s",
+        config.get("dataset_name"),
+        config.get("train_file"),
+    )
     dataset_splits = load_summarization_dataset(
-        dataset_name=config["dataset_name"],
+        dataset_name=config.get("dataset_name"),
+        train_file=config.get("train_file"),
+        validation_file=config.get("validation_file"),
+        test_file=config.get("test_file"),
         train_subset_size=config["train_subset_size"],
         eval_subset_size=config["eval_subset_size"],
         test_subset_size=config["test_subset_size"],
         seed=int(config["seed"]),
     )
-    LOGGER.info(
-        "Dataset sizes | train=%d validation=%d test=%d",
-        len(dataset_splits["train"]),
-        len(dataset_splits["validation"]),
-        len(dataset_splits["test"]),
-    )
+    LOGGER.info("Dataset splits: %s", list(dataset_splits.keys()))
+    for split_name, split_dataset in dataset_splits.items():
+        LOGGER.info(
+            "Split %s | num_rows=%d | columns=%s",
+            split_name,
+            len(split_dataset),
+            split_dataset.column_names,
+        )
 
     document_column, summary_column = detect_text_columns(
         dataset_splits["train"],
@@ -320,7 +337,12 @@ def main() -> None:
     )
     LOGGER.info("Using document column: %s", document_column)
     LOGGER.info("Using summary column: %s", summary_column)
-    preview_samples(dataset_splits["train"], document_column, summary_column)
+    preview_samples(
+        dataset_splits["train"],
+        document_column,
+        summary_column,
+        num_samples=1,
+    )
 
     LOGGER.info("Loading model and tokenizer: %s", config["model_name"])
     tokenizer = AutoTokenizer.from_pretrained(config["model_name"])
@@ -385,6 +407,7 @@ def main() -> None:
         summary_column=summary_column,
         config=config,
         output_path=Path(config["results_dir"]) / "sample_predictions.csv",
+        num_samples=int(config.get("num_sample_predictions", 20)),
     )
 
     LOGGER.info("Done")

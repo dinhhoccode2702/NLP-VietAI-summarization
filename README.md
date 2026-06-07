@@ -1,104 +1,206 @@
-# Vietnamese Text Summarization
+# NLP-VietAI-summarization
 
-Project này xây dựng hệ thống tóm tắt văn bản tiếng Việt theo hướng **abstractive summarization**. Mặc định repo sử dụng pretrained model `VietAI/vit5-base` và fine-tune trên dataset `nam194/vietnews` bằng HuggingFace Transformers.
+Repo này dùng cho bài tập NLP về tóm tắt văn bản tiếng Việt theo hướng **abstractive summarization**. Nhánh pretrained fine-tune sử dụng `VietAI/vit5-base` với HuggingFace `Seq2SeqTrainer`.
 
-## Cấu trúc thư mục
+Repo hỗ trợ 2 cách load dữ liệu:
+
+- Load từ HuggingFace dataset bằng `dataset_name`, ví dụ `nam194/vietnews`.
+- Load từ file local trên Kaggle bằng `train_file`, `validation_file`, `test_file`, đặc biệt là `train.parquet` và `valid.parquet`.
+
+## Cấu Trúc Repo
 
 ```text
 .
-├── README.md
-├── requirements.txt
-├── .gitignore
-├── configs/
-│   └── pretrained_vit5_base.yaml
-├── src/
-│   ├── __init__.py
-│   ├── train_pretrained.py
-│   ├── infer_pretrained.py
-│   ├── dataset_utils.py
-│   ├── metrics.py
-│   └── utils.py
 ├── app/
-│   └── streamlit_app.py
-├── notebooks/
-│   └── kaggle_run_example.ipynb
-├── scripts/
-│   ├── train_kaggle.sh
-│   └── infer_example.sh
-├── outputs/
-│   └── .gitkeep
 ├── checkpoints/
-│   └── .gitkeep
-└── results/
-    └── .gitkeep
+├── configs/
+│   ├── pretrained_vit5_base.yaml
+│   └── pretrained_vit5_parquet.yaml
+├── notebooks/
+├── outputs/
+├── results/
+├── scripts/
+│   ├── infer_example.sh
+│   ├── train_kaggle.sh
+│   └── train_kaggle_parquet.sh
+├── src/
+│   ├── dataset_utils.py
+│   ├── infer_pretrained.py
+│   ├── metrics.py
+│   ├── plot_training_loss.py
+│   ├── train_pretrained.py
+│   └── utils.py
+├── .gitignore
+├── README.md
+└── requirements.txt
 ```
 
-- `configs/`: cấu hình train mặc định.
-- `src/`: code load dữ liệu, train, đánh giá và inference.
-- `app/`: demo Streamlit.
-- `notebooks/`: ví dụ chạy trên Kaggle/Colab.
-- `scripts/`: lệnh shell mẫu.
-- `outputs/`: model cuối cùng sau khi fine-tune.
-- `checkpoints/`: checkpoint trong quá trình train.
-- `results/`: metric và sample prediction.
+Không tạo thêm thư mục cha như `vietnamese-text-summarization` ở bên trong repo này. Nếu đang mở sẵn repo bằng VSCode/Codex và đang đứng ở root repo, chạy lệnh trực tiếp tại đây.
 
-## Cài đặt
+## Cài Đặt
+
+Nếu clone từ GitHub:
 
 ```bash
-git clone <repo-url>
-cd vietnamese-text-summarization
+git clone https://github.com/dinhhoccode2702/NLP-VietAI-summarization.git
+cd NLP-VietAI-summarization
 pip install -r requirements.txt
 ```
 
-Trên Windows nếu lệnh `python` không chạy được, dùng `py` thay thế:
-
-```bash
-py -m pip install -r requirements.txt
-```
-
-Nếu `py` mặc định trỏ tới Python quá mới hoặc môi trường chưa có thư viện ML, hãy chỉ định bản Python ổn định hơn. Trên máy local đã kiểm thử, lệnh chạy được là:
+Trên Windows, nếu `python` không chạy được, có thể dùng:
 
 ```bash
 py -3.12 -m pip install -r requirements.txt
-py -3.12 -m src.train_pretrained --config configs/pretrained_vit5_base.yaml
 ```
 
-## Chạy trên Kaggle
+## Chạy Trên Kaggle
 
-1. Tạo Kaggle Notebook.
-2. Bật GPU trong phần Accelerator.
-3. Clone repo:
+### A. Clone repo
+
+Trong Kaggle Notebook:
+
+```python
+!git clone https://github.com/dinhhoccode2702/NLP-VietAI-summarization.git
+%cd NLP-VietAI-summarization
+```
+
+Sau khi `git clone`, Git tạo thư mục `NLP-VietAI-summarization`, nên cần `%cd` vào thư mục này để thấy `requirements.txt`, `configs/`, `src/`, `scripts/`. Nếu bạn đã mở sẵn repo bằng VSCode/Codex và đang ở root repo thì không cần `cd` thêm.
+
+### B. Cài thư viện
+
+```python
+!pip install -q -r requirements.txt
+```
+
+Nếu môi trường thiếu `pyarrow`:
+
+```python
+!pip install -q pyarrow
+```
+
+### C. Upload data
+
+- Không push file Parquet lên GitHub.
+- Tải dữ liệu từ Google Drive của đề bài.
+- Đổi tên file thành:
+  - `train.parquet`
+  - `valid.parquet`
+- Upload 2 file Parquet thành Kaggle Dataset.
+- Trong Kaggle Notebook, bấm **Add Input** để gắn dataset.
+- Kiểm tra path:
+
+```python
+!find /kaggle/input -maxdepth 3 -type f
+```
+
+Path đang dùng trong config:
+
+```text
+/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/train.parquet
+/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/valid.parquet
+```
+
+Repo sẽ dùng `valid.parquet` làm validation, và tự tách một phần nhỏ từ validation để làm test nếu không truyền `test_file`.
+
+### D. Kiểm tra columns
+
+```python
+import pandas as pd
+
+train_path = "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/train.parquet"
+df = pd.read_parquet(train_path)
+
+print(df.shape)
+print(df.columns)
+df.head()
+```
+
+Nếu cột văn bản là `original` và cột tóm tắt là `summary`, khi train hãy truyền:
 
 ```bash
-!git clone <repo-url>
-%cd vietnamese-text-summarization
+--document_column original --summary_column summary
 ```
 
-4. Cài thư viện:
+Nếu để `document_column: null` và `summary_column: null`, code sẽ auto-detect các tên phổ biến như `article`, `content`, `document`, `text`, `body`, `input`, `source` cho source và `summary`, `abstract`, `title`, `headline`, `target` cho summary.
 
-```bash
-!pip install -r requirements.txt
+### E. Chạy thử nhỏ
+
+```python
+!python -m src.train_pretrained \
+  --config configs/pretrained_vit5_parquet.yaml \
+  --train_file "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/train.parquet" \
+  --validation_file "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/valid.parquet" \
+  --document_column <source_column> \
+  --summary_column <summary_column> \
+  --train_subset_size 50 \
+  --eval_subset_size 10 \
+  --test_subset_size 10 \
+  --num_train_epochs 1 \
+  --fp16 true
 ```
 
-5. Train:
+### F. Chạy thật
 
-```bash
-!bash scripts/train_kaggle.sh
+```python
+!python -m src.train_pretrained \
+  --config configs/pretrained_vit5_parquet.yaml \
+  --train_file "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/train.parquet" \
+  --validation_file "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/valid.parquet" \
+  --document_column <source_column> \
+  --summary_column <summary_column>
 ```
 
-Nếu script chưa có quyền chạy trên Linux:
+Hoặc chạy script đã điền sẵn path Kaggle:
 
-```bash
-!chmod +x scripts/train_kaggle.sh scripts/infer_example.sh
+```python
+!chmod +x scripts/train_kaggle_parquet.sh
+!bash scripts/train_kaggle_parquet.sh
 ```
 
-## Chạy train bằng Python
+### G. Xem kết quả
+
+```python
+!cat results/test_metrics.json
+```
+
+```python
+import pandas as pd
+pd.read_csv("results/sample_predictions.csv").head()
+```
+
+Sau khi train xong sẽ có:
+
+- `outputs/vit5-summarization-final/`
+- `results/test_metrics.json`
+- `results/sample_predictions.csv`
+
+### H. Vẽ loss curve
+
+```python
+!python -m src.plot_training_loss \
+  --trainer_state checkpoints/vit5-summarization/trainer_state.json \
+  --output results/loss_curve.png
+```
+
+Nếu `trainer_state.json` có log loss, script sẽ tạo `results/loss_curve.png`. Nếu chưa đủ dữ liệu loss, script chỉ in warning.
+
+### I. Inference sau train
+
+```python
+!python -m src.infer_pretrained \
+  --model_dir outputs/vit5-summarization-final \
+  --text "Nhập một văn bản dài tiếng Việt ở đây để mô hình tóm tắt."
+```
+
+## Chạy Với HuggingFace Dataset Cũ
+
+Flow cũ vẫn dùng được:
 
 ```bash
 python -m src.train_pretrained --config configs/pretrained_vit5_base.yaml
 ```
 
-Ví dụ chạy nhanh với subset nhỏ:
+Chạy nhanh:
 
 ```bash
 python -m src.train_pretrained \
@@ -109,77 +211,54 @@ python -m src.train_pretrained \
   --num_train_epochs 1
 ```
 
-Trên Windows có thể dùng:
+## Config Parquet
 
-```bash
-py -m src.train_pretrained --config configs/pretrained_vit5_base.yaml
+File chính cho Kaggle Parquet:
+
+```text
+configs/pretrained_vit5_parquet.yaml
 ```
 
-Nếu `py -m` dùng sai môi trường, chạy:
+Nội dung quan trọng:
 
-```bash
-py -3.12 -m src.train_pretrained --config configs/pretrained_vit5_base.yaml
+```yaml
+dataset_name: null
+train_file: "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/train.parquet"
+validation_file: "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/valid.parquet"
+test_file: null
+
+document_column: null
+summary_column: null
 ```
 
-Các tham số dòng lệnh sẽ override giá trị trong YAML, ví dụ:
+Trong repo này config đã được thay bằng path thật:
 
-```bash
-python -m src.train_pretrained \
-  --config configs/pretrained_vit5_base.yaml \
-  --model_name VietAI/vit5-base \
-  --dataset_name nam194/vietnews \
-  --train_subset_size 10000 \
-  --eval_subset_size 1000 \
-  --test_subset_size 1000 \
-  --max_source_length 512 \
-  --max_target_length 128 \
-  --per_device_train_batch_size 1 \
-  --per_device_eval_batch_size 1 \
-  --gradient_accumulation_steps 8 \
-  --learning_rate 3e-5 \
-  --num_train_epochs 3 \
-  --output_dir checkpoints/vit5-summarization \
-  --final_model_dir outputs/vit5-summarization-final
+```yaml
+train_file: "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/train.parquet"
+validation_file: "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/valid.parquet"
+test_file: null
 ```
 
-## Chạy inference
+Nếu đổi dataset Kaggle khác, sửa path trong YAML hoặc truyền `--train_file` và `--validation_file` bằng CLI.
 
-```bash
-python -m src.infer_pretrained \
-  --model_dir outputs/vit5-summarization-final \
-  --text "Văn bản dài cần tóm tắt..."
-```
+## Kết Quả Và Metric
 
-Hoặc đọc từ file:
+Repo lưu:
 
-```bash
-python -m src.infer_pretrained \
-  --model_dir outputs/vit5-summarization-final \
-  --input_file data/input.txt
-```
-
-## Chạy demo Streamlit
-
-```bash
-streamlit run app/streamlit_app.py
-```
-
-## Kết quả đầu ra
-
-- Checkpoint trong quá trình train: `checkpoints/`
-- Final model: `outputs/vit5-summarization-final`
+- Checkpoint: `checkpoints/vit5-summarization/`
+- Final model: `outputs/vit5-summarization-final/`
 - Test metrics: `results/test_metrics.json`
 - Sample predictions: `results/sample_predictions.csv`
+- Loss curve: `results/loss_curve.png`
 
-## Metric
+Metric gồm:
 
-Repo dùng ROUGE để đánh giá chất lượng tóm tắt:
+- `rouge1`
+- `rouge2`
+- `rougeL`
+- `gen_len`
 
-- **ROUGE-1**: mức độ trùng khớp unigram giữa bản sinh và bản tham chiếu.
-- **ROUGE-2**: mức độ trùng khớp bigram.
-- **ROUGE-L**: đo chuỗi con chung dài nhất, thường phản ánh tốt cấu trúc nội dung.
-
-## Xử lý lỗi thường gặp
+## Lỗi Thường Gặp
 
 Nếu CUDA out of memory:
 
@@ -187,29 +266,23 @@ Nếu CUDA out of memory:
 - Giảm `max_source_length` xuống `384` hoặc `256`.
 - Tăng `gradient_accumulation_steps`.
 
-Nếu gặp lỗi `eval_strategy` hoặc `evaluation_strategy`, script đã có fallback theo version Transformers. Nếu vẫn lỗi, hãy cập nhật Transformers:
-
-```bash
-pip install -U transformers
-```
-
-Nếu dataset không tự nhận diện đúng cột văn bản hoặc cột tóm tắt:
+Nếu không detect được cột:
 
 ```bash
 python -m src.train_pretrained \
-  --config configs/pretrained_vit5_base.yaml \
-  --document_column article \
-  --summary_column summary
+  --config configs/pretrained_vit5_parquet.yaml \
+  --document_column <source_column> \
+  --summary_column <summary_column>
 ```
 
-Nếu train quá lâu, giảm:
+Nếu train quá lâu:
 
 ```bash
 --train_subset_size 1000 --eval_subset_size 100 --test_subset_size 100
 ```
 
-## Ghi chú cho báo cáo
+## Ghi Chú Cho Báo Cáo
 
 ```text
-Trong phương pháp sử dụng mô hình pretrained, nhóm lựa chọn VietAI/vit5-base, một mô hình encoder-decoder đã được huấn luyện trước cho tiếng Việt. Mô hình được fine-tune trên bộ dữ liệu VietNews cho bài toán tóm tắt văn bản tự động. Đầu vào của mô hình là văn bản gốc, đầu ra là bản tóm tắt tham chiếu. Quá trình huấn luyện sử dụng Seq2SeqTrainer, tokenization với độ dài tối đa 512 token cho văn bản đầu vào và 128 token cho bản tóm tắt. Chỉ số ROUGE-1, ROUGE-2 và ROUGE-L được sử dụng để đánh giá chất lượng tóm tắt.
+Trong phương pháp sử dụng mô hình pretrained, nhóm lựa chọn VietAI/vit5-base, một mô hình encoder-decoder đã được huấn luyện trước cho tiếng Việt. Mô hình được fine-tune cho bài toán tóm tắt văn bản tự động. Đầu vào của mô hình là văn bản gốc, đầu ra là bản tóm tắt tham chiếu. Quá trình huấn luyện sử dụng Seq2SeqTrainer, tokenization với độ dài tối đa 512 token cho văn bản đầu vào và 128 token cho bản tóm tắt. Chỉ số ROUGE-1, ROUGE-2 và ROUGE-L được sử dụng để đánh giá chất lượng tóm tắt.
 ```
