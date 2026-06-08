@@ -11,16 +11,16 @@ summary_column: null
 max_source_length: 512
 max_target_length: 128
 
-train_subset_size: 10000
-eval_subset_size: 1000
-test_subset_size: 1000
+train_subset_size: 0
+eval_subset_size: 0
+test_subset_size: 0
 
 per_device_train_batch_size: 1
 per_device_eval_batch_size: 1
 gradient_accumulation_steps: 8
 
-learning_rate: 0.00003
-num_train_epochs: 3
+learning_rate: 0.00002
+num_train_epochs: 4
 weight_decay: 0.01
 
 num_beams: 4

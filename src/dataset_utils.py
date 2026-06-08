@@ -212,7 +212,7 @@ def _detect_column(columns: list[str], candidates: tuple[str, ...]) -> str | Non
             return normalized[candidate]
     return None
 
-
+# Tìm xem cột nào là văn bản dài, cột nào là summary.
 def detect_text_columns(
     dataset_split: Dataset | Mapping[str, Any],
     document_column: str | None = None,
