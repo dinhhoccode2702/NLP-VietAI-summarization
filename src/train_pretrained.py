@@ -13,6 +13,7 @@ from transformers import (
     AutoModelForSeq2SeqLM,
     AutoTokenizer,
     DataCollatorForSeq2Seq,
+    EarlyStoppingCallback,
     Seq2SeqTrainer,
     Seq2SeqTrainingArguments,
 )
@@ -52,7 +53,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "learning_rate": 3e-5,
     "num_train_epochs": 3,
     "weight_decay": 0.01,
+    "label_smoothing_factor": 0.0,
+    "warmup_ratio": 0.0,
+    "lr_scheduler_type": "linear",
+    "max_grad_norm": 1.0,
+    "early_stopping_patience": 0,
+    "early_stopping_threshold": 0.0,
     "num_beams": 4,
+    "no_repeat_ngram_size": 3,
+    "length_penalty": 1.0,
     "fp16": True,
     "output_dir": "checkpoints/vit5-summarization",
     "final_model_dir": "outputs/vit5-summarization-final",
@@ -95,7 +104,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--learning_rate", type=float, default=None)
     parser.add_argument("--num_train_epochs", type=float, default=None)
     parser.add_argument("--weight_decay", type=float, default=None)
+    parser.add_argument("--label_smoothing_factor", type=float, default=None)
+    parser.add_argument("--warmup_ratio", type=float, default=None)
+    parser.add_argument("--lr_scheduler_type", type=str, default=None)
+    parser.add_argument("--max_grad_norm", type=float, default=None)
+    parser.add_argument("--early_stopping_patience", type=int, default=None)
+    parser.add_argument("--early_stopping_threshold", type=float, default=None)
     parser.add_argument("--num_beams", type=int, default=None)
+    parser.add_argument("--no_repeat_ngram_size", type=int, default=None)
+    parser.add_argument("--length_penalty", type=float, default=None)
     parser.add_argument("--fp16", type=str_to_bool, nargs="?", const=True, default=None)
     parser.add_argument("--output_dir", type=str, default=None)
     parser.add_argument("--final_model_dir", type=str, default=None)
@@ -145,6 +162,10 @@ def build_training_arguments(config: dict[str, Any]) -> Seq2SeqTrainingArguments
         "learning_rate": config["learning_rate"],
         "num_train_epochs": config["num_train_epochs"],
         "weight_decay": config["weight_decay"],
+        "label_smoothing_factor": config["label_smoothing_factor"],
+        "warmup_ratio": config["warmup_ratio"],
+        "lr_scheduler_type": config["lr_scheduler_type"],
+        "max_grad_norm": config["max_grad_norm"],
         "save_strategy": "epoch",
         "logging_steps": 100,
         "predict_with_generate": True,
@@ -226,6 +247,7 @@ def build_trainer(
     eval_dataset,
     data_collator,
     compute_metrics,
+    config: dict[str, Any],
 ) -> Seq2SeqTrainer:
     trainer_kwargs = {
         "model": model,
@@ -241,6 +263,21 @@ def build_trainer(
         trainer_kwargs["processing_class"] = tokenizer
     else:
         trainer_kwargs["tokenizer"] = tokenizer
+
+    callbacks = []
+    early_stopping_patience = int(config.get("early_stopping_patience") or 0)
+    if early_stopping_patience > 0:
+        callbacks.append(
+            EarlyStoppingCallback(
+                early_stopping_patience=early_stopping_patience,
+                early_stopping_threshold=float(
+                    config.get("early_stopping_threshold", 0.0)
+                ),
+            )
+        )
+
+    if callbacks:
+        trainer_kwargs["callbacks"] = callbacks
 
     return Seq2SeqTrainer(**trainer_kwargs)
 
@@ -277,8 +314,8 @@ def save_sample_predictions(
                 **inputs,
                 max_length=config["max_target_length"],
                 num_beams=config["num_beams"],
-                no_repeat_ngram_size=3,
-                length_penalty=1.0,
+                no_repeat_ngram_size=int(config.get("no_repeat_ngram_size", 3)),
+                length_penalty=float(config.get("length_penalty", 1.0)),
                 early_stopping=True,
             )
 
@@ -352,6 +389,14 @@ def main() -> None:
         tokenizer.pad_token = tokenizer.eos_token
         model.config.pad_token_id = tokenizer.pad_token_id
 
+    model.generation_config.max_length = int(config["max_target_length"])
+    model.generation_config.num_beams = int(config["num_beams"])
+    model.generation_config.no_repeat_ngram_size = int(
+        config.get("no_repeat_ngram_size", 3)
+    )
+    model.generation_config.length_penalty = float(config.get("length_penalty", 1.0))
+    model.generation_config.early_stopping = True
+
     print_trainable_parameters(model)
 
     tokenized_splits = preprocess_dataset(
@@ -379,6 +424,7 @@ def main() -> None:
         eval_dataset=tokenized_splits["validation"],
         data_collator=data_collator,
         compute_metrics=compute_metrics,
+        config=config,
     )
 
     LOGGER.info("Starting training")

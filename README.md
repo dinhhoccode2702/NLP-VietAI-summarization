@@ -241,6 +241,48 @@ test_file: null
 
 Nếu đổi dataset Kaggle khác, sửa path trong YAML hoặc truyền `--train_file` và `--validation_file` bằng CLI.
 
+## Chạy Nhiều Thí Nghiệm Fine-tune
+
+Để phục vụ báo cáo, repo có thêm nhiều cấu hình fine-tune trong:
+
+```text
+configs/experiments/
+```
+
+Các cấu hình này thay đổi learning rate, batch size, số epoch, độ dài input/output và beam search để so sánh ảnh hưởng đến ROUGE/loss.
+
+Chạy một experiment:
+
+```bash
+bash scripts/train_kaggle_one_experiment.sh configs/experiments/vit5_exp02_batch2_stable.yaml
+```
+
+Chạy toàn bộ experiment:
+
+```bash
+bash scripts/run_kaggle_experiments.sh
+```
+
+Gom kết quả thành bảng:
+
+```bash
+python -m src.collect_experiment_results \
+  --results_root results \
+  --output results/experiment_summary.csv
+```
+
+Notebook riêng cho phần thí nghiệm:
+
+```text
+notebooks/kaggle_experiments.ipynb
+```
+
+Tài liệu giải thích ý nghĩa từng cấu hình:
+
+```text
+docs/finetune_experiment_plan.md
+```
+
 ## Kết Quả Và Metric
 
 Repo lưu:

@@ -17,6 +17,8 @@ def summarize(
     max_target_length: int = 128,
     min_target_length: int = 20,
     num_beams: int = 4,
+    no_repeat_ngram_size: int = 3,
+    length_penalty: float = 1.0,
 ) -> str:
     model.eval()
     input_text = "summarize: " + text.strip()
@@ -33,8 +35,8 @@ def summarize(
             max_length=max_target_length,
             min_length=min_target_length,
             num_beams=num_beams,
-            no_repeat_ngram_size=3,
-            length_penalty=1.0,
+            no_repeat_ngram_size=no_repeat_ngram_size,
+            length_penalty=length_penalty,
             early_stopping=True,
         )
 
@@ -50,6 +52,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max_target_length", type=int, default=128)
     parser.add_argument("--min_target_length", type=int, default=20)
     parser.add_argument("--num_beams", type=int, default=4)
+    parser.add_argument("--no_repeat_ngram_size", type=int, default=3)
+    parser.add_argument("--length_penalty", type=float, default=1.0)
     return parser.parse_args()
 
 
@@ -80,6 +84,8 @@ def main() -> None:
         max_target_length=args.max_target_length,
         min_target_length=args.min_target_length,
         num_beams=args.num_beams,
+        no_repeat_ngram_size=args.no_repeat_ngram_size,
+        length_penalty=args.length_penalty,
     )
 
     print(summary)
