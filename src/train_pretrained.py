@@ -60,8 +60,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "early_stopping_patience": 0,
     "early_stopping_threshold": 0.0,
     "num_beams": 4,
+    "min_target_length": 20,
     "no_repeat_ngram_size": 3,
     "length_penalty": 1.0,
+    "repetition_penalty": 1.0,
     "fp16": True,
     "output_dir": "checkpoints/vit5-summarization",
     "final_model_dir": "outputs/vit5-summarization-final",
@@ -111,8 +113,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--early_stopping_patience", type=int, default=None)
     parser.add_argument("--early_stopping_threshold", type=float, default=None)
     parser.add_argument("--num_beams", type=int, default=None)
+    parser.add_argument("--min_target_length", type=int, default=None)
     parser.add_argument("--no_repeat_ngram_size", type=int, default=None)
     parser.add_argument("--length_penalty", type=float, default=None)
+    parser.add_argument("--repetition_penalty", type=float, default=None)
     parser.add_argument("--fp16", type=str_to_bool, nargs="?", const=True, default=None)
     parser.add_argument("--output_dir", type=str, default=None)
     parser.add_argument("--final_model_dir", type=str, default=None)
@@ -313,9 +317,11 @@ def save_sample_predictions(
             generated_ids = model.generate(
                 **inputs,
                 max_length=config["max_target_length"],
+                min_length=int(config.get("min_target_length", 20)),
                 num_beams=config["num_beams"],
                 no_repeat_ngram_size=int(config.get("no_repeat_ngram_size", 3)),
                 length_penalty=float(config.get("length_penalty", 1.0)),
+                repetition_penalty=float(config.get("repetition_penalty", 1.0)),
                 early_stopping=True,
             )
 
@@ -342,6 +348,7 @@ def main() -> None:
     ensure_dir(config["output_dir"])
     ensure_dir(config["final_model_dir"])
     ensure_dir(config["results_dir"])
+    save_json(config, Path(config["results_dir"]) / "training_config.json")
 
     LOGGER.info(
         "Loading dataset | dataset_name=%s train_file=%s",
@@ -390,11 +397,15 @@ def main() -> None:
         model.config.pad_token_id = tokenizer.pad_token_id
 
     model.generation_config.max_length = int(config["max_target_length"])
+    model.generation_config.min_length = int(config.get("min_target_length", 20))
     model.generation_config.num_beams = int(config["num_beams"])
     model.generation_config.no_repeat_ngram_size = int(
         config.get("no_repeat_ngram_size", 3)
     )
     model.generation_config.length_penalty = float(config.get("length_penalty", 1.0))
+    model.generation_config.repetition_penalty = float(
+        config.get("repetition_penalty", 1.0)
+    )
     model.generation_config.early_stopping = True
 
     print_trainable_parameters(model)

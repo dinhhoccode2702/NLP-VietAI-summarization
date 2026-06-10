@@ -1,28 +1,17 @@
 # NLP-VietAI-summarization
 
-Repo này dùng cho bài tập NLP về tóm tắt văn bản tiếng Việt theo hướng **abstractive summarization**. Nhánh pretrained fine-tune sử dụng `VietAI/vit5-base` với HuggingFace `Seq2SeqTrainer`.
+Repo này dùng để fine-tune mô hình `VietAI/vit5-base` cho bài toán tóm tắt văn bản tiếng Việt. Bản hiện tại được làm gọn để chạy 2 cấu hình cuối trên Kaggle với toàn bộ dữ liệu train, validation và test của giáo viên.
 
-Repo hỗ trợ 2 cách load dữ liệu:
-
-- Load từ HuggingFace dataset bằng `dataset_name`, ví dụ `nam194/vietnews`.
-- Load từ file local trên Kaggle bằng `train_file`, `validation_file`, `test_file`, đặc biệt là `train.parquet` và `valid.parquet`.
-
-## Cấu Trúc Repo
+## Cấu Trúc Chính
 
 ```text
 .
-├── app/
-├── checkpoints/
-├── configs/
-│   ├── pretrained_vit5_base.yaml
-│   └── pretrained_vit5_parquet.yaml
+├── configs/final/
+│   ├── vit5_final_a_regularized.yaml
+│   └── vit5_final_b_long_context.yaml
 ├── notebooks/
-├── outputs/
-├── results/
-├── scripts/
-│   ├── infer_example.sh
-│   ├── train_kaggle.sh
-│   └── train_kaggle_parquet.sh
+│   ├── final_a_regularized_full_data.ipynb
+│   └── final_b_long_context_full_data.ipynb
 ├── src/
 │   ├── dataset_utils.py
 │   ├── infer_pretrained.py
@@ -30,301 +19,178 @@ Repo hỗ trợ 2 cách load dữ liệu:
 │   ├── plot_training_loss.py
 │   ├── train_pretrained.py
 │   └── utils.py
-├── .gitignore
-├── README.md
-└── requirements.txt
+├── requirements.txt
+└── requirements-kaggle.txt
 ```
 
-Không tạo thêm thư mục cha như `vietnamese-text-summarization` ở bên trong repo này. Nếu đang mở sẵn repo bằng VSCode/Codex và đang đứng ở root repo, chạy lệnh trực tiếp tại đây.
+Không đưa file dữ liệu, checkpoint, model đã train hoặc kết quả chạy lên GitHub. Các thư mục `checkpoints/`, `outputs/`, `results/` chỉ được sinh ra sau khi chạy notebook.
 
-## Cài Đặt
+## Dữ Liệu Kaggle
 
-Nếu clone từ GitHub:
-
-```bash
-git clone https://github.com/dinhhoccode2702/NLP-VietAI-summarization.git
-cd NLP-VietAI-summarization
-pip install -r requirements.txt
-```
-
-Trên Windows, nếu `python` không chạy được, có thể dùng:
-
-```bash
-py -3.12 -m pip install -r requirements.txt
-```
-
-## Chạy Trên Kaggle
-
-### A. Clone repo
-
-Trong Kaggle Notebook:
-
-```python
-!git clone https://github.com/dinhhoccode2702/NLP-VietAI-summarization.git
-%cd NLP-VietAI-summarization
-```
-
-Sau khi `git clone`, Git tạo thư mục `NLP-VietAI-summarization`, nên cần `%cd` vào thư mục này để thấy `requirements.txt`, `configs/`, `src/`, `scripts/`. Nếu bạn đã mở sẵn repo bằng VSCode/Codex và đang ở root repo thì không cần `cd` thêm.
-
-### B. Cài thư viện
-
-```python
-!pip install -q -r requirements.txt
-```
-
-Nếu môi trường thiếu `pyarrow`:
-
-```python
-!pip install -q pyarrow
-```
-
-### C. Upload data
-
-- Không push file Parquet lên GitHub.
-- Tải dữ liệu từ Google Drive của đề bài.
-- Đổi tên file thành:
-  - `train.parquet`
-  - `valid.parquet`
-- Upload 2 file Parquet thành Kaggle Dataset.
-- Trong Kaggle Notebook, bấm **Add Input** để gắn dataset.
-- Kiểm tra path:
-
-```python
-!find /kaggle/input -maxdepth 3 -type f
-```
-
-Path đang dùng trong config:
+Notebook đang mặc định dùng các path:
 
 ```text
 /kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/train.parquet
 /kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/valid.parquet
+/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/test.parquet
 ```
 
-Repo sẽ dùng `valid.parquet` làm validation, và tự tách một phần nhỏ từ validation để làm test nếu không truyền `test_file`.
+Nếu file test của giáo viên nằm ở folder khác, sửa biến `TEST_FILE` trong cell đầu tiên của notebook. Notebook cũng tự tìm file dạng `test*.parquet` trong `/kaggle/input` nếu path mặc định không tồn tại.
 
-### D. Kiểm tra columns
-
-```python
-import pandas as pd
-
-train_path = "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/train.parquet"
-df = pd.read_parquet(train_path)
-
-print(df.shape)
-print(df.columns)
-df.head()
-```
-
-Nếu cột văn bản là `original` và cột tóm tắt là `summary`, khi train hãy truyền:
-
-```bash
---document_column original --summary_column summary
-```
-
-Nếu để `document_column: null` và `summary_column: null`, code sẽ auto-detect các tên phổ biến như `article`, `content`, `document`, `text`, `body`, `input`, `source` cho source và `summary`, `abstract`, `title`, `headline`, `target` cho summary.
-
-### E. Chạy thử nhỏ
-
-```python
-!python -m src.train_pretrained \
-  --config configs/pretrained_vit5_parquet.yaml \
-  --train_file "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/train.parquet" \
-  --validation_file "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/valid.parquet" \
-  --document_column <source_column> \
-  --summary_column <summary_column> \
-  --train_subset_size 50 \
-  --eval_subset_size 10 \
-  --test_subset_size 10 \
-  --num_train_epochs 1 \
-  --fp16 true
-```
-
-### F. Chạy thật
-
-```python
-!python -m src.train_pretrained \
-  --config configs/pretrained_vit5_parquet.yaml \
-  --train_file "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/train.parquet" \
-  --validation_file "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/valid.parquet" \
-  --document_column <source_column> \
-  --summary_column <summary_column>
-```
-
-Hoặc chạy script đã điền sẵn path Kaggle:
-
-```python
-!chmod +x scripts/train_kaggle_parquet.sh
-!bash scripts/train_kaggle_parquet.sh
-```
-
-### G. Xem kết quả
-
-```python
-!cat results/test_metrics.json
-```
-
-```python
-import pandas as pd
-pd.read_csv("results/sample_predictions.csv").head()
-```
-
-Sau khi train xong sẽ có:
-
-- `outputs/vit5-summarization-final/`
-- `results/test_metrics.json`
-- `results/sample_predictions.csv`
-
-### H. Vẽ loss curve
-
-```python
-!python -m src.plot_training_loss \
-  --trainer_state checkpoints/vit5-summarization/trainer_state.json \
-  --output results/loss_curve.png
-```
-
-Nếu `trainer_state.json` có log loss, script sẽ tạo `results/loss_curve.png`. Nếu chưa đủ dữ liệu loss, script chỉ in warning.
-
-### I. Inference sau train
-
-```python
-!python -m src.infer_pretrained \
-  --model_dir outputs/vit5-summarization-final \
-  --text "Nhập một văn bản dài tiếng Việt ở đây để mô hình tóm tắt."
-```
-
-## Chạy Với HuggingFace Dataset Cũ
-
-Flow cũ vẫn dùng được:
-
-```bash
-python -m src.train_pretrained --config configs/pretrained_vit5_base.yaml
-```
-
-Chạy nhanh:
-
-```bash
-python -m src.train_pretrained \
-  --config configs/pretrained_vit5_base.yaml \
-  --train_subset_size 50 \
-  --eval_subset_size 10 \
-  --test_subset_size 10 \
-  --num_train_epochs 1
-```
-
-## Config Parquet
-
-File chính cho Kaggle Parquet:
+Tên cột mặc định:
 
 ```text
-configs/pretrained_vit5_parquet.yaml
+document_column: article
+summary_column: summary
 ```
 
-Nội dung quan trọng:
+Nếu dữ liệu dùng tên cột khác, sửa `DOCUMENT_COLUMN` và `SUMMARY_COLUMN` trong cell đầu tiên.
+
+## Cách Chạy
+
+Trên Kaggle:
+
+1. Bật GPU, ưu tiên `T4 x2` hoặc `T4`.
+2. Add Input dataset chứa `train.parquet`, `valid.parquet`, `test.parquet`.
+3. Upload một trong hai notebook trong thư mục `notebooks/`.
+4. Chạy `Run All` hoặc `Save Version`.
+
+Không chạy `pip install -U torch` trên Kaggle. Notebook dùng `requirements-kaggle.txt` để tránh thay PyTorch có sẵn của Kaggle.
+
+## Hai Bản Fine-tune Cuối
+
+| Bản | Notebook | Config | Ý tưởng cải tiến |
+|---|---|---|---|
+| Final A | `notebooks/final_a_regularized_full_data.ipynb` | `configs/final/vit5_final_a_regularized.yaml` | Fine-tune ổn định bằng label smoothing, warmup, early stopping và giảm lặp khi sinh summary. |
+| Final B | `notebooks/final_b_long_context_full_data.ipynb` | `configs/final/vit5_final_b_long_context.yaml` | Tăng độ dài input lên 768 token, tăng output lên 160 token, beam search lớn hơn và chống lặp n-gram mạnh hơn. |
+
+## So Sánh Hai Bản
+
+### Final A: Regularized Fine-tuning
+
+Các tham số chính:
 
 ```yaml
-dataset_name: null
-train_file: "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/train.parquet"
-validation_file: "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/valid.parquet"
-test_file: null
-
-document_column: null
-summary_column: null
+max_source_length: 512
+max_target_length: 128
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 8
+learning_rate: 2e-5
+num_train_epochs: 5
+label_smoothing_factor: 0.1
+warmup_ratio: 0.06
+early_stopping_patience: 2
+num_beams: 4
+no_repeat_ngram_size: 3
 ```
 
-Trong repo này config đã được thay bằng path thật:
+Ý nghĩa:
+
+- `label_smoothing_factor: 0.1` làm mô hình bớt quá tự tin vào một token duy nhất, giúp giảm học vẹt.
+- `warmup_ratio: 0.06` tăng learning rate từ từ ở đầu quá trình train, giúp fine-tune ổn định hơn.
+- `early_stopping_patience: 2` dừng sớm nếu ROUGE-L validation không cải thiện sau 2 lần đánh giá.
+- `no_repeat_ngram_size: 3` hạn chế việc mô hình lặp lại cụm 3 từ.
+
+Bản này thường là lựa chọn an toàn nếu test của giáo viên gần giống phân phối train/valid.
+
+### Final B: Long Context + Decoding Control
+
+Các tham số chính:
 
 ```yaml
-train_file: "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/train.parquet"
-validation_file: "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/valid.parquet"
-test_file: null
+max_source_length: 768
+max_target_length: 160
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 16
+learning_rate: 1.5e-5
+num_train_epochs: 4
+label_smoothing_factor: 0.05
+warmup_ratio: 0.08
+num_beams: 5
+no_repeat_ngram_size: 4
+length_penalty: 0.9
+repetition_penalty: 1.08
 ```
 
-Nếu đổi dataset Kaggle khác, sửa path trong YAML hoặc truyền `--train_file` và `--validation_file` bằng CLI.
+Ý nghĩa:
 
-## Chạy Nhiều Thí Nghiệm Fine-tune
+- `max_source_length: 768` cho phép mô hình đọc nhiều nội dung đầu vào hơn, hữu ích khi bài test có văn bản dài.
+- `max_target_length: 160` cho phép sinh summary dài hơn khi văn bản có nhiều ý chính.
+- `num_beams: 5` tìm kiếm nhiều phương án sinh hơn so với beam 4.
+- `no_repeat_ngram_size: 4` và `repetition_penalty: 1.08` hạn chế lặp câu/cụm từ.
+- `learning_rate: 1.5e-5` thấp hơn để tránh làm lệch mạnh trọng số pretrained khi input dài hơn.
 
-Để phục vụ báo cáo, repo có thêm nhiều cấu hình fine-tune trong:
+Bản này phù hợp nếu test của giáo viên có bài dài, nhiều chi tiết, hoặc summary chuẩn dài hơn.
+
+## Dùng Toàn Bộ Dữ Liệu
+
+Trong cả 2 config:
+
+```yaml
+train_subset_size: 0
+eval_subset_size: 0
+test_subset_size: 0
+```
+
+Quy ước trong code:
+
+- `0` nghĩa là không lấy mẫu nhỏ.
+- Train dùng toàn bộ `train.parquet`.
+- Validation dùng toàn bộ `valid.parquet`.
+- Test dùng toàn bộ `test.parquet` của giáo viên.
+
+File test được giữ nguyên thứ tự khi đánh giá để dễ đối chiếu với dữ liệu gốc.
+
+## Kết Quả Sinh Ra
+
+Sau khi chạy Final A:
 
 ```text
-configs/experiments/
+checkpoints/final_a_regularized/
+outputs/final_a_regularized/
+results/final_a_regularized/test_metrics.json
+results/final_a_regularized/sample_predictions.csv
+results/final_a_regularized/loss_curve.png
+results/final_a_regularized/training_config.json
 ```
 
-Các cấu hình này thay đổi learning rate, batch size, số epoch, độ dài input/output và beam search để so sánh ảnh hưởng đến ROUGE/loss.
-
-Chạy một experiment:
-
-```bash
-bash scripts/train_kaggle_one_experiment.sh configs/experiments/vit5_exp02_batch2_stable.yaml
-```
-
-Chạy toàn bộ experiment:
-
-```bash
-bash scripts/run_kaggle_experiments.sh
-```
-
-Gom kết quả thành bảng:
-
-```bash
-python -m src.collect_experiment_results \
-  --results_root results \
-  --output results/experiment_summary.csv
-```
-
-Notebook riêng cho phần thí nghiệm:
+Sau khi chạy Final B:
 
 ```text
-notebooks/kaggle_experiments.ipynb
+checkpoints/final_b_long_context/
+outputs/final_b_long_context/
+results/final_b_long_context/test_metrics.json
+results/final_b_long_context/sample_predictions.csv
+results/final_b_long_context/loss_curve.png
+results/final_b_long_context/training_config.json
 ```
 
-Tài liệu giải thích ý nghĩa từng cấu hình:
+## Cách Đánh Giá
 
-```text
-docs/finetune_experiment_plan.md
-```
+Chỉ số chính:
 
-## Kết Quả Và Metric
+- `test_rouge1`: mức trùng unigram giữa summary sinh ra và summary chuẩn.
+- `test_rouge2`: mức trùng bigram, phản ánh tốt hơn về cụm từ và mạch diễn đạt.
+- `test_rougeL`: đo chuỗi con chung dài nhất, thường dùng làm chỉ số tổng quát để chọn bản tốt.
+- `test_loss`: loss trên tập test, càng thấp càng tốt nhưng nên xem cùng ROUGE.
+- `test_gen_len`: độ dài trung bình của summary sinh ra.
 
-Repo lưu:
+Cách chọn model:
 
-- Checkpoint: `checkpoints/vit5-summarization/`
-- Final model: `outputs/vit5-summarization-final/`
-- Test metrics: `results/test_metrics.json`
-- Sample predictions: `results/sample_predictions.csv`
-- Loss curve: `results/loss_curve.png`
+1. Ưu tiên bản có `test_rougeL` cao hơn.
+2. Nếu ROUGE-L gần bằng nhau, xem `test_rouge2`.
+3. Nếu ROUGE gần bằng nhau, đọc `sample_predictions.csv` để kiểm tra summary có ngắn gọn, đúng ý, ít lặp không.
+4. Nếu Final B dài dòng hơn nhưng ROUGE cao hơn nhẹ, cân nhắc yêu cầu đề bài: tóm tắt nên đủ ý nhưng không lan man.
 
-Metric gồm:
+Mẫu bảng báo cáo sau khi chạy:
 
-- `rouge1`
-- `rouge2`
-- `rougeL`
-- `gen_len`
+| Model | ROUGE-1 | ROUGE-2 | ROUGE-L | Test loss | Nhận xét |
+|---|---:|---:|---:|---:|---|
+| Final A - Regularized | điền từ `results/final_a_regularized/test_metrics.json` | điền | điền | điền | Ổn định, ít lặp, summary gọn hơn. |
+| Final B - Long Context | điền từ `results/final_b_long_context/test_metrics.json` | điền | điền | điền | Đọc văn bản dài tốt hơn, có thể sinh dài hơn. |
 
-## Lỗi Thường Gặp
+## Nội Dung Giải Thích Trong Báo Cáo
 
-Nếu CUDA out of memory:
+Nhóm sử dụng mô hình `VietAI/vit5-base`, một mô hình encoder-decoder đã được pretrained cho tiếng Việt. Quá trình fine-tune biến bài toán tóm tắt thành bài toán sinh chuỗi: đầu vào là văn bản gốc, đầu ra là bản tóm tắt chuẩn.
 
-- Giảm `per_device_train_batch_size` xuống `1`.
-- Giảm `max_source_length` xuống `384` hoặc `256`.
-- Tăng `gradient_accumulation_steps`.
-
-Nếu không detect được cột:
-
-```bash
-python -m src.train_pretrained \
-  --config configs/pretrained_vit5_parquet.yaml \
-  --document_column <source_column> \
-  --summary_column <summary_column>
-```
-
-Nếu train quá lâu:
-
-```bash
---train_subset_size 1000 --eval_subset_size 100 --test_subset_size 100
-```
-
-## Ghi Chú Cho Báo Cáo
-
-```text
-Trong phương pháp sử dụng mô hình pretrained, nhóm lựa chọn VietAI/vit5-base, một mô hình encoder-decoder đã được huấn luyện trước cho tiếng Việt. Mô hình được fine-tune cho bài toán tóm tắt văn bản tự động. Đầu vào của mô hình là văn bản gốc, đầu ra là bản tóm tắt tham chiếu. Quá trình huấn luyện sử dụng Seq2SeqTrainer, tokenization với độ dài tối đa 512 token cho văn bản đầu vào và 128 token cho bản tóm tắt. Chỉ số ROUGE-1, ROUGE-2 và ROUGE-L được sử dụng để đánh giá chất lượng tóm tắt.
-```
+Nhóm thử hai hướng cải tiến. Hướng thứ nhất tập trung vào ổn định huấn luyện bằng label smoothing, warmup và early stopping để giảm overfitting. Hướng thứ hai tập trung vào khả năng xử lý văn bản dài và kiểm soát quá trình sinh bằng cách tăng độ dài input, tăng beam search và thêm ràng buộc chống lặp. Hai hướng này được so sánh trên cùng tập test của giáo viên bằng ROUGE-1, ROUGE-2, ROUGE-L, test loss và quan sát trực tiếp các sample prediction.

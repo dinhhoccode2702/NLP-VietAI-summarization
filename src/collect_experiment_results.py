@@ -37,8 +37,7 @@ def main() -> None:
         rows.append(_load_metrics(metrics_path))
 
     if not rows:
-        print(f"Warning: no test_metrics.json files found under {results_root}")
-        return
+        raise FileNotFoundError(f"No test_metrics.json files found under {results_root}")
 
     dataframe = pd.DataFrame(rows)
     preferred_columns = [

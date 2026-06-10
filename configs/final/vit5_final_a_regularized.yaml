@@ -3,12 +3,12 @@ model_name: "VietAI/vit5-base"
 dataset_name: null
 train_file: "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/train.parquet"
 validation_file: "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/valid.parquet"
-test_file: null
+test_file: "/kaggle/input/datasets/nguynngcdinh/nlp-summarization-parquet/test.parquet"
 
 document_column: "article"
 summary_column: "summary"
 
-max_source_length: 384
+max_source_length: 512
 max_target_length: 128
 
 train_subset_size: 0
@@ -30,13 +30,15 @@ early_stopping_patience: 2
 early_stopping_threshold: 0.0
 
 num_beams: 4
+min_target_length: 20
 no_repeat_ngram_size: 3
-length_penalty: 1.0
+length_penalty: 0.95
+repetition_penalty: 1.05
 fp16: true
 
-output_dir: "checkpoints/robust03_short_source_regularized"
-final_model_dir: "outputs/robust03_short_source_regularized"
-results_dir: "results/robust03_short_source_regularized"
+output_dir: "checkpoints/final_a_regularized"
+final_model_dir: "outputs/final_a_regularized"
+results_dir: "results/final_a_regularized"
 num_sample_predictions: 30
 
 seed: 42

@@ -1,0 +1,15 @@
+# Kaggle already provides a GPU-compatible PyTorch build.
+# Do not install or upgrade torch here, especially on Tesla P100 (sm_60).
+transformers>=4.41.0,<5.0.0
+datasets>=2.18.0,<5.0.0
+evaluate>=0.4.2
+rouge_score
+sentencepiece
+accelerate>=0.28.0
+numpy
+pandas
+pyarrow
+matplotlib
+pyyaml
+tqdm
+streamlit

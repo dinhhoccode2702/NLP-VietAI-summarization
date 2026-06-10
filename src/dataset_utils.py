@@ -44,11 +44,19 @@ def _split_dataset(dataset: Dataset, test_size: float, seed: int) -> tuple[Datas
     return split["train"], split["test"]
 
 
-def _select_subset(dataset: Dataset, subset_size: int | None, seed: int) -> Dataset:
-    if subset_size is None or subset_size <= 0 or subset_size >= len(dataset):
-        return dataset.shuffle(seed=seed)
+def _select_subset(
+    dataset: Dataset,
+    subset_size: int | None,
+    seed: int,
+    *,
+    shuffle: bool = True,
+) -> Dataset:
+    source = dataset.shuffle(seed=seed) if shuffle else dataset
 
-    return dataset.shuffle(seed=seed).select(range(subset_size))
+    if subset_size is None or subset_size <= 0 or subset_size >= len(dataset):
+        return source
+
+    return source.select(range(subset_size))
 
 
 def _get_loader_name(file_path: str) -> str:
@@ -189,9 +197,14 @@ def load_summarization_dataset(
     )
     return DatasetDict(
         {
-            "train": _select_subset(dataset["train"], train_subset_size, seed),
-            "validation": _select_subset(dataset["validation"], eval_subset_size, seed),
-            "test": _select_subset(dataset["test"], test_subset_size, seed),
+            "train": _select_subset(dataset["train"], train_subset_size, seed, shuffle=True),
+            "validation": _select_subset(
+                dataset["validation"],
+                eval_subset_size,
+                seed,
+                shuffle=False,
+            ),
+            "test": _select_subset(dataset["test"], test_subset_size, seed, shuffle=False),
         }
     )
 
